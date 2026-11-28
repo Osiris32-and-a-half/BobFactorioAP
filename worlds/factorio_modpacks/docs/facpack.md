@@ -71,7 +71,7 @@ Capitalisation of file names is important.
 - "downloadLocation": (required) string displayed in YAML for host to find the pack if needed
 - "author": (required) string, currently unused, planned to use in error messages so people know who to shout at :P
 - "version": (required) string, currently unused, planned to resolve pack conflicts
-- "formatVersion": (required) string, currently unused, planned to quickly error on out of date packs
+- "formatVersion": (required) string used to select the FacPack reader. `2.0.0` is currently supported; packs with missing or unsupported formats are rejected.
 #### Example:
 ```json
 {

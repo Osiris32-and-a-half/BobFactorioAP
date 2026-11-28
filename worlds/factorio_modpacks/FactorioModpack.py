@@ -1,12 +1,12 @@
-import json
 from functools import cached_property
 from pathlib import Path
-from typing import FrozenSet, Any
+from typing import Any
 
 import Utils
-from .GameItemManager import GameItemManager
-from .Technologies import Technology
 from .APModpackManager import BaseModpack
+from .GameItemManager import GameItemManager
+from .PackReaders import CurrentExtractorReader, CurrentPackReader, create_extractor_reader, create_pack_reader
+from .Technologies import Technology
 
 MAX_LOCATIONS_PER_SCIENCE_PACK = 999
 
@@ -21,6 +21,8 @@ BaseModpack.modpack_directories.append((external_directory_path,[]))
 class FactorioModpack(BaseModpack):
     def __init__(self, packPath: Path, filesystems=None):
         super().__init__(packPath, filesystems)
+        self.pack_reader: CurrentPackReader = create_pack_reader(self.open_file)
+        self.__extractor_reader: CurrentExtractorReader = create_extractor_reader(self.pack_reader)
 
         self.__technology_table: dict[str, Technology] | None = None
         self.__base_technology_table: dict[str, Technology] | None = None
@@ -36,6 +38,10 @@ class FactorioModpack(BaseModpack):
 
     def _init_pack(self):
         self.game_item_manager.full_init()
+
+    @property
+    def extractor_reader(self) -> CurrentExtractorReader:
+        return self.__extractor_reader
 
     def init_items(self):
         self._add_item("Attack Trap")
@@ -77,8 +83,7 @@ class FactorioModpack(BaseModpack):
 
     def __init_technologies(self) -> None:
         self.__technology_table: dict[str, Technology] = {}
-        with self.open_file("Extractor/techs.json") as file:
-            raw_technologies = json.load(file)
+        raw_technologies = self.extractor_reader.read_techs()
         for technology_name, data in sorted(raw_technologies.items()):
             technology = Technology(
                 technology_name,
@@ -119,8 +124,7 @@ class FactorioModpack(BaseModpack):
         self.__technology_table.update(self.__progressive_technology_table)
 
     def __load_world_settings(self):
-        with self.open_file("worldSettings.json") as file:
-            raw_settings = json.load(file)
+        raw_settings = self.pack_reader.read_world_settings()
         self.__forced_locations: dict[str, int] = {}
         if "forced_locations" in raw_settings:
             for index, location in enumerate(raw_settings["forced_locations"]["start"], start=0):
@@ -164,12 +168,8 @@ class FactorioModpack(BaseModpack):
 
     @cached_property
     def start_unlocked_recipes(self) -> set[str]:
-        try:
-            with self.open_file("startingItems.json") as file:
-                startingItems = json.load(file)
-        except FileNotFoundError:
-            return set()
-        return set(startingItems["recipes"])
+        starting_items = self.pack_reader.read_starting_items()
+        return set(starting_items["recipes"])
 
     @property
     def free_sample_exclusions(self) -> set[str]:
@@ -177,26 +177,17 @@ class FactorioModpack(BaseModpack):
 
     @cached_property
     def ordered_science_packs(self) -> list[str]:
-        with self.open_file("sciencePacks.json") as file:
-            packs = list(json.load(file))
+        packs = self.pack_reader.read_science_packs()
         return packs
 
     @cached_property
     def progressive_rows(self) -> dict[str, tuple[str, ...]]:
-        try:
-            with self.open_file("progressive.json") as file:
-                progressive_raw = json.load(file)
-        except FileNotFoundError:
-            return {}
+        progressive_raw = self.pack_reader.read_progressive()
         return {name: tuple(techs) for name, techs in progressive_raw.items()}
 
     @cached_property
     def force_useless_technologies(self) -> dict[str, bool]:
-        try:
-            with self.open_file("techsOverride.json") as file:
-                override_raw = json.load(file)
-        except FileNotFoundError:
-            return {}
+        override_raw = self.pack_reader.read_techs_override()
         useless_overrides: dict[str, bool] = {}
         for tech_name, overrides in override_raw.items():
             if "useless" in overrides:
@@ -211,12 +202,8 @@ class FactorioModpack(BaseModpack):
 
     @cached_property
     def default_options(self):
-        try:
-            with self.open_file("defaultOptions.json") as file:
-                default_raw = json.load(file)["default"]
-        except FileNotFoundError:
-            self.logger.debug("No default options file")
-            return {"additional_logic": {}}
+        default_raw = self.pack_reader.read_default_options()["default"]
+
         defaults: dict[str, Any] = {"additional_logic": {}}
         if "additional_logic" in default_raw:
             raw_additional_logic = default_raw["additional_logic"]
@@ -236,9 +223,7 @@ class FactorioModpack(BaseModpack):
 
     @cached_property
     def mod_settings(self) -> dict[str, dict[str, Any]]:
-        with self.open_file("Extractor/modSettings.json") as file:
-            mod_settings_raw = json.load(file)
-        return mod_settings_raw
+        return self.extractor_reader.read_mod_settings()
 
     @property
     def forced_locations(self) -> dict[str, int]:
@@ -287,8 +272,7 @@ class FactorioModpack(BaseModpack):
             "min_expansion_cooldown": 14400,
             "max_expansion_cooldown": 216000
         }}
-        with self.open_file("Extractor/autoplace.json") as file:
-            autoplace_raw = json.load(file)
+        autoplace_raw = self.extractor_reader.read_autoplace()
 
         for name, settings in autoplace_raw.items():
             if settings["category"] == "resource":

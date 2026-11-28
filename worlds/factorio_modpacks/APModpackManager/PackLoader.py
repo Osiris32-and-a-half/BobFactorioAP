@@ -21,17 +21,36 @@ def init_modpacks(modpackType: type[U]) -> None:
     """
     modpack_directories = modpackType.modpack_directories
     logger.debug("Initializing modpack manager")
+
+    def load_modpack(modpack_path: Path | ZipPath, filesystems: list[ZipFile]) -> U | None:
+        try:
+            modpack = modpackType(modpack_path, filesystems=filesystems)
+            if modpack.packName in modpacks:
+                logger.warning(
+                    "Skipping modpack at %s: modpack name %r is already initialized",
+                    modpack_path,
+                    modpack.packName,
+                )
+                return None
+            return modpack
+        except Exception as e:
+            logger.warning("Skipping modpack that failed to load from %s: %s", modpack_path, e)
+            return None
+
     for directory, filesystems in modpack_directories:
         logger.debug(f"Looking for modpacks in {directory}")
         for modpack_header in directory.glob("*/header.json"):
             modpackPath: Path = modpack_header.parent
             logger.debug(f"Found modpack in: {modpackPath}")
-            modpack = modpackType(modpackPath, filesystems=filesystems)
-            if modpack.packName in modpacks:
-                raise Exception(f"Modpack already initialized: {modpack.packName}")
-            modpacks[modpack.packName] = modpack
+            modpack = load_modpack(modpackPath, filesystems)
+            if modpack is not None:
+                modpacks[modpack.packName] = modpack
         for zip_path in directory.glob("*.zip"):
-            zip_filesystem = ZipFile(zip_path)
+            try:
+                zip_filesystem = ZipFile(zip_path)
+            except Exception as e:
+                logger.warning("Skipping modpack archive that failed to open: %s: %s", zip_path, e)
+                continue
             filesystems_copy = filesystems.copy()
             filesystems_copy.append(zip_filesystem)
             root = ZipPath(zip_filesystem)
@@ -39,7 +58,8 @@ def init_modpacks(modpackType: type[U]) -> None:
                 zip_filesystem.close()
                 continue
             logger.debug(f"Found zip modpack in: {zip_path.resolve()}")
-            modpack = modpackType(root, filesystems=filesystems_copy)
-            if modpack.packName in modpacks:
-                raise Exception(f"Modpack already initialized: {modpack.packName}")
+            modpack = load_modpack(root, filesystems_copy)
+            if modpack is None:
+                zip_filesystem.close()
+                continue
             modpacks[modpack.packName] = modpack

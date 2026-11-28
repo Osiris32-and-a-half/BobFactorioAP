@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import json
-from functools import cache, cached_property
+from functools import cached_property
 from math import floor
 from typing import TYPE_CHECKING
 
@@ -55,8 +54,7 @@ class GameItemManager:
     def __register_game_items(self) -> None:
         invalid_items = {"fluid-unknown"} | {f"parameter-{i}" for i in range(10)}
 
-        with self.modpack.open_file("Extractor/fluids.json") as file:
-            fluids: set[str] = set(json.load(file))
+        fluids: set[str] = set(self.modpack.extractor_reader.read_fluids())
 
         for fluid in fluids:
             ingredient = ItemNode(f"item_{fluid}")
@@ -66,8 +64,7 @@ class GameItemManager:
             if fluid in invalid_items:
                 ingredient.add_required(self.impossible_node, 1)
 
-        with self.modpack.open_file("Extractor/items.json") as file:
-            item_stack_sizes: dict[str, int] = json.load(file)
+        item_stack_sizes: dict[str, int] = self.modpack.extractor_reader.read_items()
 
         for item, stack_size in item_stack_sizes.items():
             ingredient = ItemNode(f"item_{item}")
@@ -84,8 +81,7 @@ class GameItemManager:
             else:
                 return self.get_single_category_node(name)
 
-        with self.modpack.open_file("Extractor/machines.json") as file:
-            raw_machines = json.load(file)
+        raw_machines = self.modpack.extractor_reader.read_machines()
 
         for entity, categories in raw_machines.items():
             if entity == "character":
@@ -106,8 +102,7 @@ class GameItemManager:
                 get_or_create_category(category).add_required(placed_entity, 0)
 
     def __register_recipes(self):
-        with self.modpack.open_file("Extractor/resources.json") as file:  # todo find better method then opening twice
-            raw_resources = json.load(file)
+        raw_resources = self.modpack.extractor_reader.read_resources()
 
         for resource_name, resource_data in raw_resources.items():
             recipe = self.recipe_engine.add_node(RecipeNode(resource_name))
@@ -123,8 +118,7 @@ class GameItemManager:
                     self.fluid_mining.add(recipe)
         del raw_resources
 
-        with self.modpack.open_file("Extractor/recipes.json") as file:
-            raw_recipes = json.load(file)
+        raw_recipes = self.modpack.extractor_reader.read_recipes()
 
         for recipe_name, recipe_data in raw_recipes.items():
             # example "wheat-seeds":{"ingredients":{"wood":100},"products":{"wheat-seeds":1},"category":"organic-synth-recipes","energy":30}
@@ -142,8 +136,7 @@ class GameItemManager:
                 recipe.add_used_by(self.get_item_node(product, strict=False), amount)
         del raw_recipes
 
-        with self.modpack.open_file("Extractor/generators.json") as file:
-            raw_generators = json.load(file)
+        raw_generators = self.modpack.extractor_reader.read_generators()
         for entity, product in raw_generators.items():
             item = self.get_item_from_entity(entity)
             recipe = self.recipe_engine.add_node(RecipeNode(f"generator_{item.name}"))
@@ -156,8 +149,7 @@ class GameItemManager:
 
         if "category_offshore-pump" in self.recipe_engine.nodes:
             fluids = set()
-            with self.modpack.open_file("Extractor/specialTiles.json") as file:
-                raw_tiles = json.load(file)
+            raw_tiles = self.modpack.extractor_reader.read_special_tiles()
             for tile, special in raw_tiles.items():
                 if "fluid" in special:
                     fluids.add(special["fluid"])
@@ -170,8 +162,7 @@ class GameItemManager:
                 recipe.add_used_by(self.get_item_node(fluid), 1)
 
         try:
-            with self.modpack.open_file("customRecipes.json") as file:
-                raw_custom = json.load(file)
+            raw_custom = self.modpack.pack_reader.read_custom_recipes()
         except FileNotFoundError:
             raw_custom = {}
 
@@ -225,8 +216,7 @@ class GameItemManager:
                 add_technology(self.get_recipe_node(recipe_name), technology_node)
 
     def __load_settings(self) -> None:
-        with self.modpack.open_file("recipeEngineSettings.json") as file:
-            raw_settings = json.load(file)
+        raw_settings = self.modpack.pack_reader.read_recipe_engine_settings()
 
         if "missed_machines" in raw_settings:
             for name, categories in raw_settings["missed_machines"].items():
@@ -251,8 +241,7 @@ class GameItemManager:
 
     def get_item_from_entity(self, entity: str) -> ItemNode:
         if self.__dif_entity_to_item is None:
-            with self.modpack.open_file("Extractor/entityToItem.json") as file:
-                self.__dif_entity_to_item = json.load(file)
+            self.__dif_entity_to_item = self.modpack.extractor_reader.read_entity_to_item()
 
         if entity in self.__dif_entity_to_item:
             entity = self.__dif_entity_to_item[entity]
