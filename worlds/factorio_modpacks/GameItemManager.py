@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from math import floor
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .RecipeEngine.Graph import Graph
 from .RecipeEngine.GraphComponents.GraphMultiLogic import GraphMultiLogic
@@ -14,6 +14,16 @@ if TYPE_CHECKING:
     from . import FactorioModpack
 
 GENERATOR_ENERGY = 1
+
+
+def get_recipe_categories(recipe_name: str, recipe_data: dict[str, Any]) -> tuple[str, ...]:
+    categories = recipe_data.get("categories")
+    if not isinstance(categories, list) or not categories:
+        raise ValueError(f'Recipe "{recipe_name}" must have at least one category')
+    if any(not isinstance(category, str) or not category for category in categories):
+        raise ValueError(f'Recipe "{recipe_name}" has an invalid category')
+    return tuple(sorted(set(categories)))
+
 
 class GameItemManager:
     invalidate_cache = False
@@ -31,6 +41,7 @@ class GameItemManager:
         self.custom_recipes: dict[str, RecipeNode] = {}
         self.impossible_node = self.recipe_engine.add_node(OrNode("Impossible"))
         self.fluid_mining: set[RecipeNode] = set()
+        self.multi_category_nodes: dict[frozenset[str], MultiCategoryNode] = {}
 
         self.character_node: Node = self.recipe_engine.add_node(OrNode("Character"))
 
@@ -121,14 +132,15 @@ class GameItemManager:
         raw_recipes = self.modpack.extractor_reader.read_recipes()
 
         for recipe_name, recipe_data in raw_recipes.items():
-            # example "wheat-seeds":{"ingredients":{"wood":100},"products":{"wheat-seeds":1},"category":"organic-synth-recipes","energy":30}
+            # example "wheat-seeds":{"ingredients":{"wood":100},"products":{"wheat-seeds":1},"categories":["organic-synth-recipes"],"energy":30}
             recipe = self.recipe_engine.add_node(RecipeNode(f"recipe_{recipe_name}"))
 
             self.imported_recipes[recipe_name] = recipe
 
             recipe.cost = recipe_data["energy"]
 
-            recipe.add_required(self.get_single_category_node(recipe_data["category"]), 0)
+            categories = get_recipe_categories(recipe_name, recipe_data)
+            recipe.add_required(self.get_or_create_multi_category_node(categories), 0)
             for ingredient, amount in recipe_data["ingredients"].items():
                 recipe.add_required(self.get_item_node(ingredient, strict=False), amount)
 
@@ -176,7 +188,8 @@ class GameItemManager:
 
             recipe.cost = recipe_data["energy"]
 
-            recipe.add_required(self.get_single_category_node(recipe_data["category"]), 0)
+            categories = get_recipe_categories(recipe_name, recipe_data)
+            recipe.add_required(self.get_or_create_multi_category_node(categories), 0)
             for ingredient, amount in recipe_data["ingredients"].items():
                 recipe.add_required(self.get_item_node(ingredient), amount)
 
@@ -239,6 +252,22 @@ class GameItemManager:
         for key in raw_settings.keys():
             self.modpack.logger.error(f"Unknown key in recipeEngineSettings.json: {key}")
 
+    def get_or_create_multi_category_node(
+        self, categories: tuple[str, ...]
+    ) -> CategoryNode | MultiCategoryNode:
+        category_set = frozenset(categories)
+        if len(category_set) == 1:
+            return self.get_single_category_node(next(iter(category_set)))
+        if category_set in self.multi_category_nodes:
+            return self.multi_category_nodes[category_set]
+
+        name = f"multi_category_{tuple(sorted(category_set))!r}"
+        node = self.recipe_engine.add_node(MultiCategoryNode(name))
+        for category in category_set:
+            node.add_required(self.get_single_category_node(category), 0)
+        self.multi_category_nodes[category_set] = node
+        return node
+
     def get_item_from_entity(self, entity: str) -> ItemNode:
         if self.__dif_entity_to_item is None:
             self.__dif_entity_to_item = self.modpack.extractor_reader.read_entity_to_item()
@@ -287,6 +316,11 @@ class RecipeNode(AndNode):
 class CategoryNode(OrNode):
     pass
 
+
+class MultiCategoryNode(OrNode):
+    pass
+
+
 class TechnologyNode(OrNode):
     pass
 
@@ -320,11 +354,24 @@ class FactorioRecipeComponent(BaseNodeComponent):
         return self.owner.cost
 
     @property
-    def category(self) -> str:
+    def categories(self) -> tuple[str, ...]:
+        categories: set[str] = set()
         for node in self.owner.required:
             if isinstance(node, CategoryNode):
-                return node.name[9:]
-        raise Exception(f"couldn't find category for {self.owner.name}")
+                categories.add(node.name[9:])
+            elif isinstance(node, MultiCategoryNode):
+                categories.update(
+                    category.name[9:]
+                    for category in node.required
+                    if isinstance(category, CategoryNode)
+                )
+        if not categories:
+            raise Exception(f"couldn't find categories for {self.owner.name}")
+        return tuple(sorted(categories))
+
+    @property
+    def time_adjustable(self) -> bool:
+        return not {"basic-solid", "basic-fluid", "water"}.intersection(self.categories)
 
     @cached_property
     def ingredients_export(self) -> str:

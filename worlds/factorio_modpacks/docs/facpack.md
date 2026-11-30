@@ -161,13 +161,15 @@ replace <>
     - "<product_name>": amount
     - "<product_name>": amount
     - ...
-  - "category": "<category_name>"
+  - "categories":
+    - "<category_name>"
+    - ...
   - "energy": <time for one craft>
 #### Example:
 ```json
 {
-  "temp_steam": {"ingredients": {"water": 10, "coal":  1}, "products": {"steam": 100}, "category": "crafting-with-fluid", "energy": 5},
-  "mine_wood": {"ingredients": {}, "products": {"wood": 1}, "category": "crafting", "energy": 5}
+  "temp_steam": {"ingredients": {"water": 10, "coal":  1}, "products": {"steam": 100}, "categories": ["crafting-with-fluid"], "energy": 5},
+  "mine_wood": {"ingredients": {}, "products": {"wood": 1}, "categories": ["crafting"], "energy": 5}
 }
 ```
 

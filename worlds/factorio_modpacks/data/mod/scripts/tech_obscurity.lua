@@ -184,7 +184,14 @@ local function update_trigger_tech_tree(force, technology)
 
     if technology == false then
         for _, recipe in pairs(prototypes.recipe) do
-            if recipe.enabled and recipe.category ~= "recycling" then
+            local is_recycling = false
+            for _, category in pairs(recipe.categories or {}) do
+                if category == "recycling" then
+                    is_recycling = true
+                    break
+                end
+            end
+            if recipe.enabled and not is_recycling then
                 for _, item_data in pairs(recipe.products) do
                     to_check[item_data.name] = item_data.name
                 end
