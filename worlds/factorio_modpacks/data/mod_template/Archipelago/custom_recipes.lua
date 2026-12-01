@@ -1,4 +1,4 @@
-{% from "macros.lua" import dict_to_recipe, dict_to_lua, variable_to_lua %}
+{% from "macros.lua" import dict_to_lua, variable_to_lua %}
 -- this file gets written automatically by the Archipelago Randomizer and is in its raw form a Jinja2 Templates
 
 local function add_normal_custom_recipe(name, categories, energy, ingredients, products, productivity)
@@ -31,7 +31,7 @@ end
 {%- for recipe_name, recipe in custom_recipes.items() %}
 add_normal_custom_recipe(
 {# todo add check for non-standard recipe categories #}
-    "{{recipe_name}}",
+    {{ lua_string(recipe_name) }},
     {{variable_to_lua(recipe.categories)}},
     {{recipe.energy}},
     {{recipe.ingredients_export}},

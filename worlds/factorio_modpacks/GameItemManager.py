@@ -9,6 +9,7 @@ from .RecipeEngine.GraphComponents.GraphMultiLogic import GraphMultiLogic
 from .RecipeEngine.NodeComponents.BaseNodeComponent import BaseNodeComponent
 from .RecipeEngine.NodeComponents.LogicComponents import MultiLogicComponent
 from .RecipeEngine.Nodes import OrNode, Node, AndNode, T
+from .FactorioUtils import lua_string
 
 if TYPE_CHECKING:
     from . import FactorioModpack
@@ -382,7 +383,7 @@ class FactorioRecipeComponent(BaseNodeComponent):
             ingredient_data = ingredient.get_component(FactorioItemComponent)
             lua_ingredients.append((f"{{"
                                     f"type = \"{"fluid" if ingredient_data.is_fluid else "item"}\", "
-                                    f"name = \"{ingredient_data.owner.name[5:]}\", "
+                                    f"name = {lua_string(ingredient_data.owner.name[5:])}, "
                                     f"amount = {floor(1 / ingredient.used_by[self.owner])}"
                                     f"}}"))
         return f"{{{",".join(lua_ingredients)}}}"
@@ -396,7 +397,7 @@ class FactorioRecipeComponent(BaseNodeComponent):
             product_data = product.get_component(FactorioItemComponent)
             lua_products.append((f"{{"
                                  f"type = \"{"fluid" if product_data.is_fluid else "item"}\", "
-                                 f"name = \"{product_data.owner.name[5:]}\", "
+                                 f"name = {lua_string(product_data.owner.name[5:])}, "
                                  f"amount = {floor(self.owner.used_by[product])}"
                                  f"}}"))
         return f"{{{",".join(lua_products)}}}"

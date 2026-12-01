@@ -1,4 +1,4 @@
-{% from "macros.lua" import dict_to_recipe, dict_to_lua, variable_to_lua %}
+{% from "macros.lua" import dict_to_lua, variable_to_lua %}
 -- this file gets written automatically by the Archipelago Randomizer and is in its raw form a Jinja2 Template
 
 local library = require('libs/final-fixes')
@@ -37,7 +37,7 @@ end
 create_technology({
     location = {{ location.address }}, --ap location
     name = "ap-{{ location.address }}-", --factorio name
-    location_name = "{{location.name}}", --ap name for the location.
+    location_name = {{ lua_string(location.name) }}, --ap name for the location.
     unit = {
         count = {{ location.count }},
         ingredients = {{ variable_to_lua(location.factorio_ingredients) }},
@@ -47,8 +47,8 @@ create_technology({
         revealed = true, --if the tech is known.
         --type is 1 of the five types. might be used for making the icons and/or description. "advancement", "useful", "trap", "filler", "unknown"
         type = {% if item.advancement %}"advancement"{% elif item.useful %}"useful"{% elif item.trap %}"trap"{% else %}"filler"{% endif %},
-        item_name = "{{ item.name }}", --ap name for the item.
-        player_name = "{{ player_names[item.player] }}", --ap name for player who owns the item.
+        item_name = {{ lua_string(item.name) }}, --ap name for the item.
+        player_name = {{ lua_string(player_names[item.player]) }}, --ap name for player who owns the item.
         player_slot = {{ item.player }}, --ap name for player who owns the item.
         {%- else  %}
         revealed = false,
@@ -64,4 +64,3 @@ create_technology({
     },
 })
 {% endfor %}
-

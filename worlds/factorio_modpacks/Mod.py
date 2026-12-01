@@ -13,6 +13,7 @@ import Utils
 import worlds.Files
 from .FactorioOptions import RecipeTime, Silo, Satellite
 from .GameItemManager import FactorioRecipeComponent
+from .FactorioUtils import lua_string
 
 if TYPE_CHECKING:
     from . import FactorioBobs
@@ -57,6 +58,13 @@ recipe_time_ranges = {
 }
 
 
+def sanitize_mod_name_component(value: str, fallback: str = "unknown") -> str:
+    safe = Utils.get_file_safe_name(str(value))
+    safe = "".join("_" if ord(character) < 32 or ord(character) == 127 else character
+                    for character in safe)
+    safe = safe.strip(" .")
+    return safe or fallback
+
 class FactorioBobsModFile(worlds.Files.APPlayerContainer):
     game = "Factorio"  # This is wrong, but the correct value causes webhost issues.
     compression_method = zipfile.ZIP_DEFLATED  # Factorio can't load LZMA archives
@@ -98,6 +106,8 @@ def generate_mod(world: "FactorioBobs", output_directory: str):
 
             template_env: Optional[jinja2.Environment] = \
                 jinja2.Environment(loader=jinja2.FunctionLoader(load_template))
+            template_env.filters["lua_string"] = lua_string
+            template_env.globals["lua_string"] = lua_string
 
             settings_final_template = template_env.get_template(r"Archipelago/settings-final-fixes.lua")
             general_template = template_env.get_template(r"Archipelago/general.lua")
@@ -106,7 +116,9 @@ def generate_mod(world: "FactorioBobs", output_directory: str):
     # get data for templates
     locations = [(location, location.item)
                  for location in world.science_locations]
-    mod_name = f"AP-{multiworld.seed_name}-P{player}-{multiworld.get_file_safe_player_name(player)}"
+    seed_name = sanitize_mod_name_component(multiworld.seed_name, "seed")
+    slot_name = sanitize_mod_name_component(world.player_name, "player")
+    mod_name = f"AP-{seed_name}-P{player}-{slot_name}"
     versioned_mod_name = mod_name + "_" + Utils.__version__
     # custom_recipes = world.custom_recipes.copy()
 
@@ -146,8 +158,8 @@ def generate_mod(world: "FactorioBobs", output_directory: str):
         "ordered_science_packs": world.modpack.ordered_science_packs,
         "custom_technologies": world.custom_technologies,
         "tech_tree_layout_prerequisites": world.tech_tree_layout_prerequisites,
-        "slot_name": world.player_name,
-        "seed_name": multiworld.seed_name,
+        "slot_name": slot_name,
+        "seed_name": seed_name,
         "slot_player": player,
         "recipes": imported_recipe_info,
         "random": random,

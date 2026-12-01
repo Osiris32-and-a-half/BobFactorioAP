@@ -1,14 +1,14 @@
-{% from "macros.lua" import dict_to_recipe, dict_to_lua, variable_to_lua, list_to_lua %}
+{% from "macros.lua" import dict_to_lua, variable_to_lua, list_to_lua %}
 -- this file gets written automatically by the Archipelago Randomizer and is in its raw form a Jinja2 Template
 
 local general = {}
 
 
 --general information
-general.slot_name = "{{ slot_name }}" -- actual name: "factorio1" will not Alias.
+general.slot_name = {{ lua_string(slot_name) }} -- actual name: "factorio1" will not Alias.
 general.slot_id = {{ slot_player }} -- int for which player this slot belongs to.
-general.seed_name = "{{ seed_name }}"
-general.mod_name = "{{ mod_name }}" -- exact name of this mod. "AP-91831735932242911797-P1-factorio1_0.6.6.zip"
+general.seed_name = {{ lua_string(seed_name) }}
+general.mod_name = {{ lua_string(mod_name) }} -- exact name of this mod. "AP-91831735932242911797-P1-factorio1_0.6.6.zip"
 general.goal = {{ goal }} -- 0 = rocket and 1 == satelite
 general.silo = {{ silo }} -- 0 = normal silo, 1 = random recipe, 2 = spawned at the start of the game.
 general.allow_import_blueprints = {% if imported_blueprints %}true{% else %}false{% endif %}
@@ -19,11 +19,11 @@ general.local_item_handling = true
 
 -- mod settings
 general.mod_setting_names = {}
-general.mod_setting_names.death_link = "archipelago-death-link-{{ slot_player }}-{{ seed_name }}"
-general.mod_setting_names.energy_link = "archipelago-energy-link-{{ slot_player }}-{{ seed_name }}"
-general.mod_setting_names.layer_obscurity = "archipelago-tech-layer-obscurity-{{ slot_player }}-{{ seed_name }}"
-general.mod_setting_names.depth_obscurity = "archipelago-tech-depth-obscurity-{{ slot_player }}-{{ seed_name }}"
-general.mod_setting_names.craft_obscurity = "archipelago-tech-craft-obscurity-{{ slot_player }}-{{ seed_name }}"
+general.mod_setting_names.death_link = {{ lua_string("archipelago-death-link-" ~ slot_player ~ "-" ~ seed_name) }}
+general.mod_setting_names.energy_link = {{ lua_string("archipelago-energy-link-" ~ slot_player ~ "-" ~ seed_name) }}
+general.mod_setting_names.layer_obscurity = {{ lua_string("archipelago-tech-layer-obscurity-" ~ slot_player ~ "-" ~ seed_name) }}
+general.mod_setting_names.depth_obscurity = {{ lua_string("archipelago-tech-depth-obscurity-" ~ slot_player ~ "-" ~ seed_name) }}
+general.mod_setting_names.craft_obscurity = {{ lua_string("archipelago-tech-craft-obscurity-" ~ slot_player ~ "-" ~ seed_name) }}
 general.mod_setting_defaults = {}
 general.mod_setting_defaults.death_link = {% if death_link %}true{% else %}false{% endif %}
 general.mod_setting_defaults.energy_link = {% if energy_link %}true{% else %}false{% endif %}
@@ -45,7 +45,7 @@ general.science_packs.allowed = {{ variable_to_lua(allowed_science_packs) }}
 
 -- free samples
 general.free_samples = {}
-general.free_samples.quality = "{{free_sample_quality_name}}"
+general.free_samples.quality = {{ lua_string(free_sample_quality_name) }}
 general.free_samples.state = {{ free_samples }} --0 means no samples, 1 means single craft, and 2 means half a stack, 3 means full stack.
 
 function general.free_samples.get_starter_items()
@@ -68,7 +68,7 @@ function general.technologies.hide_from_player() -- returns a list of all the te
     --has an test in data-final-fixes that will throw out the name of the place it is erroring at.
     return {
     {%- for original_tech_name in base_tech_table -%}
-        "{{ original_tech_name }}",
+        {{ lua_string(original_tech_name) }},
     {% endfor %}
     }
 end
@@ -88,7 +88,7 @@ function general.technologies.local_items()
     return {
 {%- for location, item in locations -%}
 {%- if (item.player == slot_player) %}
-        ["ap-{{ location.address }}-"] = "{{ item.name }}",
+        [{{ lua_string("ap-" ~ location.address ~ "-") }}] = {{ lua_string(item.name) }},
 {%- endif -%}
 {%- endfor %}
     }
@@ -109,13 +109,13 @@ function general.recipes.time_adjustments()
         {%- if recipe_time_scale %}
         {%- for recipe_name, recipe in recipes.items() %}
         {%- if recipe.time_adjustable %}
-        ["{{ recipe_name }}"] = {{ flop_random(*recipe_time_scale) }},
+        [{{ lua_string(recipe_name) }}] = {{ flop_random(*recipe_time_scale) }},
         {%- endif %}
         {%- endfor -%}
         {% elif recipe_time_range %}
         {%- for recipe_name, recipe in recipes.items() %}
         {%- if recipe.time_adjustable and recipe.products_export != "{}" %}
-        ["{{ recipe_name }}"] =  {{ flop_random(*recipe_time_range) }},
+        [{{ lua_string(recipe_name) }}] =  {{ flop_random(*recipe_time_range) }},
         {%- endif %}
         {%- endfor -%}
         {% endif %}
@@ -126,7 +126,7 @@ general.recipes.enable_productivity = function ()
     return {
     {%- for recipe_name, recipe in recipes.items() %}
     {%- if recipe.productivity != None %}
-        "{{recipe_name}}",
+        {{ lua_string(recipe_name) }},
     {%- endif %}
     {%- endfor %}
     }
