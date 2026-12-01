@@ -109,10 +109,10 @@ def generate_mod(world: "FactorioBobs", output_directory: str):
             template_env.filters["lua_string"] = lua_string
             template_env.globals["lua_string"] = lua_string
 
-            settings_final_template = template_env.get_template(r"Archipelago/settings-final-fixes.lua")
-            general_template = template_env.get_template(r"Archipelago/general.lua")
-            locations_template = template_env.get_template(r"Archipelago/locations.lua")
-            custom_recipes_template = template_env.get_template(r"Archipelago/custom_recipes.lua")
+            settings_final_template = template_env.get_template(r"Archipelago/settings-final-fixes.lua.jinja2")
+            general_template = template_env.get_template(r"Archipelago/general.lua.jinja2")
+            locations_template = template_env.get_template(r"Archipelago/locations.lua.jinja2")
+            custom_recipes_template = template_env.get_template(r"Archipelago/custom_recipes.lua.jinja2")
     # get data for templates
     locations = [(location, location.item)
                  for location in world.science_locations]

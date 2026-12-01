@@ -1,4 +1,4 @@
-{% from "macros.lua" import variable_to_lua %}
+{% from "macros.lua.jinja2" import variable_to_lua %}
 {%- for mod, settings in mod_settings.items() %}
 {%- for setting_name, info in settings.items() %}
 data.raw[{{ lua_string(info['type']) }}][{{ lua_string(setting_name) }}].hidden = true

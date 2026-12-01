@@ -23,7 +23,7 @@ class TestLuaStringSanitization(unittest.TestCase):
         environment.filters["lua_string"] = lua_string
         environment.globals["lua_string"] = lua_string
         template = environment.from_string(
-            '{% import "macros.lua" as macros %}'
+            '{% import "macros.lua.jinja2" as macros %}'
             "{{ macros.variable_to_lua(value) }}"
         )
 
@@ -66,7 +66,7 @@ class TestFactorio21Compatibility(unittest.TestCase):
         )
         environment.filters["lua_string"] = lua_string
         environment.globals["lua_string"] = lua_string
-        template = environment.get_template("Archipelago/custom_recipes.lua")
+        template = environment.get_template("Archipelago/custom_recipes.lua.jinja2")
 
         rendered = template.render(custom_recipes={
             "test-recipe": {
