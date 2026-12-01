@@ -8,11 +8,7 @@ data.raw["item"]["rocket-part"].hidden = false
 data.raw["rocket-silo"]["rocket-silo"].fluid_boxes = {
     {
         production_type = "input",
-        pipe_picture = assembler2pipepictures(),
-        pipe_covers = pipecoverspictures(),
         volume = 1000,
-        base_area = 10,
-        base_level = -1,
         pipe_connections = {
             { flow_direction = "input", direction = defines.direction.south, position = { 0, 4.2 } },
             { flow_direction = "input", direction = defines.direction.north, position = { 0, -4.2 } },
@@ -22,11 +18,7 @@ data.raw["rocket-silo"]["rocket-silo"].fluid_boxes = {
     },
     {
         production_type = "input",
-        pipe_picture = assembler2pipepictures(),
-        pipe_covers = pipecoverspictures(),
         volume = 1000,
-        base_area = 10,
-        base_level = -1,
         pipe_connections = {
             { flow_direction = "input", direction = defines.direction.south, position = { -3, 4.2 } },
             { flow_direction = "input", direction = defines.direction.north, position = { -3, -4.2 } },
@@ -36,11 +28,7 @@ data.raw["rocket-silo"]["rocket-silo"].fluid_boxes = {
     },
     {
         production_type = "input",
-        pipe_picture = assembler2pipepictures(),
-        pipe_covers = pipecoverspictures(),
         volume = 1000,
-        base_area = 10,
-        base_level = -1,
         pipe_connections = {
             { flow_direction = "input", direction = defines.direction.south, position = { 3, 4.2 } },
             { flow_direction = "input", direction = defines.direction.north, position = { 3, -4.2 } },
@@ -94,9 +82,9 @@ for lab in pairs(data.raw["lab"]) do
 end
 
 local function create_trigger_science_pack(pack)
-    local pack_item = data.raw.tool[pack]
+    local pack_item = data.raw.item[pack] or data.raw.tool[pack]
     if pack_item == nil then
-        pack_item = data.raw.item[pack]
+        error("Science pack '" .. pack .. "' could not be found as an item or tool prototype.")
     end
     local pack_localised_name = pack_item.localised_name or {"item-name."..pack_item.name} or pack
     local pack_trigger = {

@@ -3,7 +3,7 @@
 
 local function add_normal_custom_recipe(name, categories, energy, ingredients, products, productivity)
     if data.raw["recipe"][name] then
-        recipe = data.raw["recipe"][name]
+        local recipe = data.raw["recipe"][name]
         recipe.categories = categories
         recipe.energy_required = energy
         recipe.ingredients = ingredients

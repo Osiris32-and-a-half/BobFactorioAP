@@ -270,7 +270,7 @@ local function hide_technology_trap()
             storage.trap_memory.peekaboo.force[force.name].temp_hidden_queue = force.research_queue
             force.research_queue = nil
             for _, tech in pairs(force.technologies) do
-                if tech.enabled and (not tech.researched) and (tech.name ~= "crash-prevention") then
+                if tech.enabled and (not tech.researched) then
                     storage.trap_memory.peekaboo.force[force.name].temp_hidden_tech[tech.name] = tech.name
                     tech.enabled = false
                 end
