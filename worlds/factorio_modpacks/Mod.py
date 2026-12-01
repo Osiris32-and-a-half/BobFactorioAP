@@ -35,8 +35,8 @@ base_info = {
     "description": "Integration client for the Archipelago Randomizer",
     "factorio_version": "2.1",
     "dependencies": [
-        "base >= 2.1.26",
-        "? quality >= 2.1.26",
+        "base >= 2.1.24",
+        "? quality >= 2.1.24",
     ]
 }
 
