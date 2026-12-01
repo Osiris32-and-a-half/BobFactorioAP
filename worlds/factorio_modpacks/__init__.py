@@ -320,6 +320,8 @@ class FactorioBobs(World):
     def set_rules(self):
         game_item_manager = self.modpack.game_item_manager
         all_state = self.multiworld.get_all_state()
+        if self.options.silo == Silo.option_spawn:
+            self.force_spawn_silo_state(all_state)
 
         shapes = get_shapes(self)
 
@@ -399,7 +401,19 @@ class FactorioBobs(World):
             elif loc.revealed:
                 start_location_hints.add(loc.name)
 
+    def force_spawn_silo_state(self, state: "CollectionState") -> None:
+        if "rocket-silo" not in self.modpack.game_item_manager.technology_nodes:
+            return
+        for node_name in ("technology_rocket-silo", "placed_entity_rocket-silo"):
+            node = self.modpack.game_item_manager.recipe_engine.nodes[node_name]
+            state.node_logic[self.player][node].force_enable()
+        for node_name in ("category_rocket-building", "recipe_rocket-part", "item_rocket-part"):
+            node = self.modpack.game_item_manager.recipe_engine.nodes[node_name]
+            state.node_logic[self.player][node].test_enable()
+
     def collect_item(self, state: "CollectionState", item: "Item", remove: bool = False) -> Optional[str]:
+        if self.options.silo == Silo.option_spawn: # TODO: Remove there has to be a better solution
+            self.force_spawn_silo_state(state)
         if item.advancement:
             item_name = self.get_item_name(state, item, remove)
             if item_name in self.modpack.game_item_manager.technology_nodes:
