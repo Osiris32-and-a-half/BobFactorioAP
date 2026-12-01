@@ -7,12 +7,11 @@ from . import BaseModpack
 
 logger = logging.getLogger(f"APModpackManager - factorio with modpacks: PackLoader")
 
-U = TypeVar('U', bound=BaseModpack)
-modpacks: dict[str, U] = {}
+modpacks: dict[str, BaseModpack] = {}
 """
 all the initializes modpacks
 """
-def init_modpacks(modpackType: type[U]) -> None:
+def init_modpacks[U: BaseModpack](modpackType: type[U]) -> None:
     """
     This initializes all mod packs it can find
     it checks all locations found in modpack_directories
