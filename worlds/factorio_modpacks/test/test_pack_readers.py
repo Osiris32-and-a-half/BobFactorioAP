@@ -55,6 +55,11 @@ class TestPackReaders(unittest.TestCase):
             {"automation": {"unlocks": ["automation-science-pack"]}},
         )
 
+    def test_missing_default_options_returns_empty_defaults(self) -> None:
+        pack_reader = create_pack_reader(self.open_file)
+
+        self.assertEqual(pack_reader.read_default_options(), {"default": {}})
+
     def test_older_reader_can_normalize_changed_data_and_inherit_other_reads(self) -> None:
         class LegacyPackReader(CurrentPackReader):
             def read_science_packs(self) -> list[str]:

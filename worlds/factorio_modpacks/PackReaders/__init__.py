@@ -59,7 +59,7 @@ class CurrentPackReader(PackReader):
         try:
             return self.read_json("defaultOptions.json")
         except FileNotFoundError:
-            return {"additional_logic": {}}
+            return {"default": {}}
 
     def read_custom_recipes(self) -> JsonObject:
         return self.read_json("customRecipes.json")
