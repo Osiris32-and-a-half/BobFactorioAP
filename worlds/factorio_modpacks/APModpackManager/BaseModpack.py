@@ -5,13 +5,13 @@ from pathlib import Path
 from zipfile import Path as ZipPath, ZipFile
 
 from .ItemLocations import add_item, add_location
-from .PackLoader import init_modpacks
+from .PackLoader import init_modpacks, AnyPath
 
 INTERNAL_PATH = Path(__file__).parent.parent / "InternalPacks"
 
 
 class BaseModpack:
-    modpack_directories: list[tuple[Path, list]] = []
+    modpack_directories: list[tuple[AnyPath, list[ZipFile]]] = []
     """
     all paths that should be checked for modpacks should be in modpack_directories
     relative paths should be relative to ap root but should not be within an ap world
@@ -27,9 +27,11 @@ class BaseModpack:
         path = next(ZipPath(filesystem).glob("*"))
         modpack_directories.append((path / "InternalPacks", [filesystem]))
 
-    def __init__(self, packPath: Path | ZipPath, filesystem: list[ZipFile]=None):
+    def __init__(self, packPath: AnyPath, filesystems: list[ZipFile] | None = None):
+        if filesystems is None:
+            filesystems = []
         self.__packPath = packPath
-        self.__filesystem: list[ZipFile] | None = filesystem
+        self.__filesystem: list[ZipFile] = filesystems
 
         try:
             with self.open_file("header.json") as header:
