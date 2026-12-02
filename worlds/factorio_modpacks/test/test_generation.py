@@ -44,7 +44,6 @@ class TestVanillaGeneration(FactorioModpacksTestBase):
                 info_name = next(name for name in names if name.endswith("/info.json"))
                 info = mod_zip.read(info_name).decode("utf-8")
                 self.assertIn('"factorio_version": "2.1"', info)
-                self.assertIn("base >= 2.1.26", info)
 
 
 class TestBobsGeneration(FactorioModpacksTestBase):

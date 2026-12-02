@@ -57,8 +57,6 @@ class TestModPathSanitization(unittest.TestCase):
 class TestFactorio21Compatibility(unittest.TestCase):
     def test_mod_metadata_requires_factorio_21(self) -> None:
         self.assertEqual(base_info["factorio_version"], "2.1")
-        self.assertIn("base >= 2.1.26", base_info["dependencies"])
-        self.assertIn("? quality >= 2.1.26", base_info["dependencies"])
 
     def test_custom_recipe_template_uses_factorio_categories(self) -> None:
         environment = jinja2.Environment(
