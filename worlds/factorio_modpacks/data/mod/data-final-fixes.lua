@@ -217,6 +217,7 @@ for _, name in pairs(general.technologies.hide_from_player()) do
     local tech = technologies[name]
     tech.archipelago_controlled = true
     tech.unit = nil
+    tech.max_level = nil
 
     if setting == "tech-tree" then
         tech.prerequisites = tech.prerequisites or {}
