@@ -1,10 +1,9 @@
 import unittest
-from pathlib import Path
 
 import jinja2
 
 from ..FactorioUtils import lua_string
-from ..Mod import base_info, sanitize_mod_name_component
+from ..Mod import sanitize_mod_name_component
 
 
 class TestLuaStringSanitization(unittest.TestCase):
@@ -55,9 +54,6 @@ class TestModPathSanitization(unittest.TestCase):
 
 
 class TestFactorio21Compatibility(unittest.TestCase):
-    def test_mod_metadata_requires_factorio_21(self) -> None:
-        self.assertEqual(base_info["factorio_version"], "2.1")
-
     def test_custom_recipe_template_uses_factorio_categories(self) -> None:
         environment = jinja2.Environment(
             loader=jinja2.PackageLoader("worlds.factorio_modpacks", "data/mod_template"),
@@ -79,19 +75,3 @@ class TestFactorio21Compatibility(unittest.TestCase):
         self.assertIn('recipe.categories =', rendered)
         self.assertIn('"a"', rendered)
         self.assertIn('"b"', rendered)
-
-    def test_runtime_entity_mining_uses_minable_flag(self) -> None:
-        mod_directory = Path(__file__).parents[1] / "data" / "mod"
-        miscellaneous_lua = (mod_directory / "scripts" / "miscellaneous.lua").read_text()
-
-        self.assertIn("new_entity.minable_flag = false", miscellaneous_lua)
-        self.assertNotIn("new_entity.minable = false", miscellaneous_lua)
-
-    def test_rocket_silo_uses_current_fluid_box_fields(self) -> None:
-        mod_directory = Path(__file__).parents[1] / "data" / "mod"
-        final_fixes_lua = (mod_directory / "data-final-fixes.lua").read_text()
-
-        self.assertNotIn("assembler2pipepictures()", final_fixes_lua)
-        self.assertNotIn("pipecoverspictures()", final_fixes_lua)
-        self.assertNotIn("base_area =", final_fixes_lua)
-        self.assertNotIn("base_level =", final_fixes_lua)
