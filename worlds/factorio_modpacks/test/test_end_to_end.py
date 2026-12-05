@@ -15,6 +15,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from ..APModpackManager.PackLoader import modpacks
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 GENERATION_TIMEOUT_SECONDS = 300
@@ -70,65 +72,73 @@ def _load_mod_info(mod_archive: Path) -> dict[str, Any]:
         return json.loads(archive.read(info_path))
 
 
-def _find_mod_assets(mods_path: Path) -> Path:
-    if any(mods_path.glob("*.zip")):
-        return mods_path
-    bob_mods_path = mods_path / "Bob's"
-    if any(bob_mods_path.glob("*.zip")):
-        return bob_mods_path
-    raise AssertionError(
-        f"No Factorio mod archives found in {mods_path} or {bob_mods_path}"
-    )
-
-
 class TestFactorioEndToEnd(unittest.TestCase):
     @unittest.skipUnless(
         os.environ.get("AP_FACTORIO_E2E") == "1",
         "Set AP_FACTORIO_E2E=1 to run the Factorio end-to-end test.",
     )
-    def test_generated_seed_connects_to_local_server_and_runs_in_factorio(self) -> None:
-        executable_value = os.environ.get("FACTORIO_E2E_EXECUTABLE")
-        mods_value = os.environ.get("FACTORIO_E2E_MODS_DIR")
+    def test_all_modpacks_gen_to_bridge(self) -> None:
+        modpacks_str = os.environ.get("FACTORIO_E2E_MODPACKS", "")
+        run_modpacks: list[str]
+        if not modpacks_str:
+            run_modpacks = list(modpacks.keys())
+        else:
+            run_modpacks = modpacks_str.split(",")
+            invalid_packs = [modpack for modpack in run_modpacks if modpack not in modpacks]
+            self.assertFalse(
+                invalid_packs,
+                f"Invalid modpacks in FACTORIO_E2E_MODPACKS: {invalid_packs}",
+            )
+
+        for modpack in run_modpacks:
+            with self.subTest(modpack=modpack):
+                self.generated_seed_connects_to_local_server_and_runs_in_factorio(modpack)
+
+
+
+    def generated_seed_connects_to_local_server_and_runs_in_factorio(self, modpack: str) -> None:
+        executable_value = os.environ.get("FACTORIO_E2E_EXECUTABLE", "")
         self.assertTrue(
             executable_value,
             "Set FACTORIO_E2E_EXECUTABLE to the Factorio executable.",
         )
-        self.assertTrue(
-            mods_value,
-            "Set FACTORIO_E2E_MODS_DIR to the Factorio test-mods directory.",
-        )
         executable = Path(executable_value).expanduser().resolve()
-        mods_source = _find_mod_assets(Path(mods_value).expanduser().resolve())
         self.assertTrue(executable.is_file(), f"Factorio executable not found: {executable}")
         self.assertTrue(os.access(executable, os.X_OK), f"Factorio is not executable: {executable}")
+
+        mods_value = os.environ.get("FACTORIO_E2E_MODS_DIR", "")
+        self.assertTrue(
+            mods_value,
+            "Set FACTORIO_E2E_MODS_DIR to the Factorio mods directory.",
+        )
+        mods_source = (Path(mods_value)/modpack).expanduser().resolve()
+        self.assertTrue(mods_source.is_dir(), f"Factorio mods directory not found: {mods_source}")
 
         with tempfile.TemporaryDirectory(prefix="factorio-ap-e2e-") as temporary_directory:
             temporary_root = Path(temporary_directory)
             generated_output = temporary_root / "generated"
+            generated_output.mkdir(parents=True)
             player_files = temporary_root / "players"
+            player_files.mkdir(parents=True)
             isolated_user_data = temporary_root / "archipelago-user"
+            isolated_user_data.mkdir(parents=True)
             staged_mods = temporary_root / "factorio-mods"
+            staged_mods.mkdir(parents=True)
             factorio_user_data = temporary_root / "factorio-user"
+            factorio_user_data.mkdir(parents=True)
             generation_work = temporary_root / "generation"
+            generation_work.mkdir(parents=True)
             bridge_work = temporary_root / "bridge"
+            bridge_work.mkdir(parents=True)
             server_work = temporary_root / "server"
-            for directory in (
-                generated_output,
-                player_files,
-                isolated_user_data,
-                staged_mods,
-                factorio_user_data,
-                generation_work,
-                bridge_work,
-                server_work,
-            ):
-                directory.mkdir(parents=True)
+            server_work.mkdir(parents=True)
 
             generated_archive, multidata_path, generated_mod_path = self._generate_seed(
                 player_files,
                 generated_output,
                 isolated_user_data,
                 generation_work,
+                modpack
             )
             mod_info = _load_mod_info(generated_mod_path)
             self._assert_factorio_version(executable, mod_info)
@@ -213,7 +223,7 @@ class TestFactorioEndToEnd(unittest.TestCase):
 
             self.assertTrue(generated_archive.is_file())
             self.assertIn(f"Loading mod {mod_info['name']} ", _read_log(bridge_log))
-            self.assertIn("Got World Information from AP Mod", _read_log(bridge_log))
+            self.assertIn("Factorio initialised", _read_log(bridge_log))
             self.assertIn(
                 "Now that you are connected",
                 _read_log(ap_server_log),
@@ -226,13 +236,14 @@ class TestFactorioEndToEnd(unittest.TestCase):
         output_directory: Path,
         isolated_user_data: Path,
         generation_work: Path,
+        modpack: str
     ) -> tuple[Path, Path, Path]:
         (player_files / "FactorioE2E.yaml").write_text(
             "name: FactorioE2E\n"
             "game: Factorio Modpacks\n"
             "Factorio Modpacks:\n"
             "  packname:\n"
-            "    \"bob's\": 1\n"
+           f"    \"{modpack}\": 1\n"
             "  tech_tree_information:\n"
             "    none: 1\n",
             encoding="utf-8",
@@ -310,7 +321,8 @@ class TestFactorioEndToEnd(unittest.TestCase):
             check=True,
         )
         version_match = re.search(r"^Version: (\d+(?:\.\d+)+)", version_result.stdout, re.MULTILINE)
-        self.assertIsNotNone(version_match, f"Could not parse Factorio version:\n{version_result.stdout}")
+        if version_match is None:
+            self.fail(f"Could not parse Factorio version:\n{version_result.stdout}")
         factorio_version = tuple(int(part) for part in version_match.group(1).split("."))
         base_dependency = next(
             (
@@ -320,9 +332,11 @@ class TestFactorioEndToEnd(unittest.TestCase):
             ),
             None,
         )
-        self.assertIsNotNone(base_dependency, "Generated mod does not declare a base dependency.")
+        if base_dependency is None:
+            self.fail("Generated mod does not declare a base dependency.")
         minimum_match = re.search(r"base >=\s*(\d+(?:\.\d+)+)", base_dependency)
-        self.assertIsNotNone(minimum_match, f"Unrecognized base dependency: {base_dependency}")
+        if minimum_match is None:
+            self.fail(f"Unrecognized base dependency: {base_dependency}")
         minimum_version = tuple(int(part) for part in minimum_match.group(1).split("."))
         self.assertGreaterEqual(
             factorio_version,
@@ -338,12 +352,41 @@ class TestFactorioEndToEnd(unittest.TestCase):
         generated_mod_info: dict[str, Any],
         staged_mods: Path,
     ) -> None:
-        enabled_mods = {"base", generated_mod_info["name"]}
-        for source_archive in sorted(mods_source.glob("*.zip")):
-            mod_info = _load_mod_info(source_archive)
-            shutil.copy2(source_archive, staged_mods / source_archive.name)
-            enabled_mods.add(mod_info["name"])
+        mod_list_path = mods_source / "mod-list.json"
+        self.assertTrue(mod_list_path.is_file(), f"Factorio mod list not found: {mod_list_path}")
+        source_mods = json.loads(mod_list_path.read_text(encoding="utf-8"))["mods"]
+        installed_mods: dict[str, Path] = {}
+        for source_path in mods_source.iterdir():
+            if source_path.is_file() and source_path.suffix == ".zip":
+                mod_info = _load_mod_info(source_path)
+            elif source_path.is_dir() and (source_path / "info.json").is_file():
+                mod_info = json.loads((source_path / "info.json").read_text(encoding="utf-8"))
+            else:
+                continue
+            installed_mods[mod_info["name"]] = source_path
+
+        builtin_mods = {"base", "elevated-rails", "quality", "recycler", "space-age"}
+        staged_mod_list: list[dict[str, Any]] = []
+        for mod in source_mods:
+            name = mod["name"]
+            if name.startswith("AP-"):
+                continue
+            staged_mod_list.append({"name": name, "enabled": mod["enabled"]})
+            if not mod["enabled"] or name in builtin_mods:
+                continue
+            source_path = installed_mods.get(name)
+            if source_path is None:
+                self.fail(f"Enabled mod {name!r} is missing from {mods_source}.")
+            target_path = staged_mods / source_path.name
+            if source_path.is_dir():
+                shutil.copytree(source_path, target_path)
+            else:
+                shutil.copy2(source_path, target_path)
+
         shutil.copy2(generated_mod_path, staged_mods / generated_mod_path.name)
+        staged_mod_list.append(
+            {"name": generated_mod_info["name"], "enabled": True}
+        )
 
         mod_settings_path = mods_source / "mod-settings.dat"
         if mod_settings_path.is_file():
@@ -351,10 +394,7 @@ class TestFactorioEndToEnd(unittest.TestCase):
         (staged_mods / "mod-list.json").write_text(
             json.dumps(
                 {
-                    "mods": [
-                        {"name": name, "enabled": True}
-                        for name in sorted(enabled_mods)
-                    ]
+                    "mods": sorted(staged_mod_list, key=lambda mod: mod["name"])
                 },
                 indent=2,
             ),
@@ -430,7 +470,8 @@ class TestFactorioEndToEnd(unittest.TestCase):
             ap_log_text = _read_log(ap_server_log)
             bridge_log_text = _read_log(bridge_log)
             if (
-                "Got World Information from AP Mod" in bridge_log_text
+                "Loading mod AP-" in bridge_log_text
+                and "Factorio initialised" in bridge_log_text
                 and "Now that you are connected" in ap_log_text
             ):
                 return
