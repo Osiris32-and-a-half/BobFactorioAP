@@ -69,7 +69,7 @@ class CurrentPackReader(PackReader):
 
 
 class PackReaderV2(CurrentPackReader):
-    format_version = "2.0.0"
+    format_version = "2.4.0"
 
 
 def create_pack_reader(open_file: OpenFile) -> CurrentPackReader:
@@ -88,7 +88,6 @@ def create_pack_reader(open_file: OpenFile) -> CurrentPackReader:
             f"FacPack formatVersion repr {format_version!r}; "
             f"supported versions: {', '.join(supported_readers)}"
         )
-    format_version: str
 
     reader_type = supported_readers.get(format_version)
     if reader_type is not None:
@@ -161,7 +160,7 @@ def create_extractor_reader(pack_reader: PackReader) -> CurrentExtractorReader:
     if not isinstance(metadata, dict):
         raise UnsupportedExtractionVersionError("Extractor metadata must be a JSON object")
 
-    extraction_version = metadata.get("extraction_version")
+    extraction_version = metadata.get("extraction_version", 0)
     supported_readers: dict[int, type[CurrentExtractorReader]] = {
         ExtractorReaderV1.extraction_version: ExtractorReaderV1,
     }
