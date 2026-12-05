@@ -548,11 +548,24 @@ async def factorio_spinup_server(ctx: FactorioContext) -> bool:
     savegame_name = Utils.user_path("Archipelago.zip")
     if not os.path.exists(savegame_name):
         logger.info(f"Creating savegame {savegame_name}")
-        subprocess.run((
-            executable, "--create", savegame_name, *ctx.server_args
-        ))
+        create_result = subprocess.run(
+            (executable, "--create", savegame_name, *ctx.server_args),
+            capture_output=True,
+            encoding="utf-8",
+        )
+        if create_result.returncode:
+            raise RuntimeError(
+                f"Factorio failed to create savegame {savegame_name} "
+                f"(exit code {create_result.returncode}).\n"
+                f"stdout:\n{create_result.stdout}\n"
+                f"stderr:\n{create_result.stderr}"
+            )
         if not os.path.exists(savegame_name):
-            raise FileNotFoundError(f"Failed to create savegame {savegame_name}")
+            raise FileNotFoundError(
+                f"Factorio exited successfully but did not create savegame {savegame_name}.\n"
+                f"stdout:\n{create_result.stdout}\n"
+                f"stderr:\n{create_result.stderr}"
+            )
     factorio_process = subprocess.Popen(
         (executable, "--start-server", savegame_name, *ctx.server_args),
         stderr=subprocess.PIPE,
